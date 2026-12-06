@@ -4,12 +4,16 @@ package com.ambatusong.server.network;
 import com.ambatusong.server.database.AuthService;
 import com.ambatusong.server.player.PlayerManager;
 import com.ambatusong.server.player.PlayerSession;
+import com.ambatusong.server.room.Room;
+import com.ambatusong.server.room.RoomManager;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.IOException;
 import java.net.Socket;
+import java.util.List;
+import java.util.stream.Collectors;
 
 public class ClientHandler implements Runnable {
 
@@ -23,7 +27,9 @@ public class ClientHandler implements Runnable {
     public void run() {
 
         String clientAddress = client.getRemoteSocketAddress().toString();
+
         Integer authenticatedPlayerId = null;
+        PlayerSession currentSession = null;
 
         System.out.println("[TCP] Player connected: " + clientAddress);
 
@@ -62,19 +68,21 @@ public class ClientHandler implements Runnable {
                         String password = parts[2];
 
                         int playerId = AuthService.authenticate(
-                                username, password
+                            username, password
                         );
 
                         if (playerId == -1) {
                             output.println(
-                                    "LOGIN_FAILED|INVALID_CREDENTIALS"
+                                "LOGIN_FAILED|INVALID_CREDENTIALS"
                             );
                             break;
                         }
 
                         PlayerSession session = new PlayerSession(
-                                playerId, username, client
+                            playerId, username, client
                         );
+
+                        session.setOutput(output);
 
                         if (!PlayerManager.addPlayer(session)) {
                             output.println("ALREADY_LOGGED_IN");
@@ -82,31 +90,122 @@ public class ClientHandler implements Runnable {
                         }
 
                         authenticatedPlayerId = playerId;
+                        currentSession = session;
 
                         output.println(
-                                "LOGIN_SUCCESS|" + playerId + "|" + username
+                            "LOGIN_SUCCESS|" + playerId + "|" + username
                         );
 
                         System.out.println(
-                                "[AUTH] Login successful: " + username
+                            "[AUTH] Login successful: " + username
                         );
+
+                        break;
+
+                    case "CREATE_ROOM":
+
+                        if (currentSession == null) {
+                            output.println("LOGIN_REQUIRED");
+                            break;
+                        }
+
+                        Room createdRoom = RoomManager.createRoom(
+                            currentSession
+                        );
+
+                        if (createdRoom == null) {
+                            output.println("ALREADY_IN_ROOM");
+                            break;
+                        }
+
+                        output.println(
+                            "ROOM_CREATED|" + createdRoom.getRoomId()
+                        );
+
+                        broadcastRoomUpdate(createdRoom);
+
+                        break;
+
+                    case "JOIN_ROOM":
+
+                        if (currentSession == null) {
+                            output.println("LOGIN_REQUIRED");
+                            break;
+                        }
+
+                        if (parts.length < 2) {
+                            output.println("JOIN_FAILED|INVALID_FORMAT");
+                            break;
+                        }
+
+                        try {
+
+                            int roomId = Integer.parseInt(parts[1]);
+
+                            String result = RoomManager.joinRoom(
+                                roomId, currentSession
+                            );
+
+                            if (!result.equals("SUCCESS")) {
+                                output.println("JOIN_FAILED|" + result);
+                                break;
+                            }
+
+                            Room joinedRoom = RoomManager.getRoom(roomId);
+
+                            output.println("ROOM_JOINED|" + roomId);
+
+                            broadcastRoomUpdate(joinedRoom);
+
+                        } catch (NumberFormatException e) {
+                            output.println("JOIN_FAILED|INVALID_ROOM_ID");
+                        }
+
+                        break;
+
+                    case "LEAVE_ROOM":
+
+                        if (currentSession == null) {
+                            output.println("LOGIN_REQUIRED");
+                            break;
+                        }
+
+                        Room leftRoom = RoomManager.leaveRoom(
+                            currentSession.getPlayerId()
+                        );
+
+                        output.println("LEFT_ROOM");
+
+                        if (leftRoom != null) {
+                            broadcastRoomUpdate(leftRoom);
+                        }
 
                         break;
 
                     case "LOGOUT":
 
-                        if (authenticatedPlayerId == null) {
+                        if (currentSession == null) {
                             output.println("LOGIN_REQUIRED");
                             break;
                         }
 
+                        Room logoutRoom = RoomManager.leaveRoom(
+                            currentSession.getPlayerId()
+                        );
+
+                        if (logoutRoom != null) {
+                            broadcastRoomUpdate(logoutRoom);
+                        }
+
                         PlayerManager.removePlayer(
-                                authenticatedPlayerId, client
+                            authenticatedPlayerId, client
                         );
 
                         authenticatedPlayerId = null;
+                        currentSession = null;
 
                         output.println("LOGOUT_SUCCESS");
+
                         break;
 
                     case "PING":
@@ -124,14 +223,23 @@ public class ClientHandler implements Runnable {
         } catch (IOException e) {
 
             System.out.println(
-                    "[TCP] Client disconnected: " + clientAddress
+                "[TCP] Client disconnected: " + clientAddress
             );
 
         } finally {
 
             if (authenticatedPlayerId != null) {
+
+                Room disconnectedRoom = RoomManager.leaveRoom(
+                    authenticatedPlayerId
+                );
+
+                if (disconnectedRoom != null) {
+                    broadcastRoomUpdate(disconnectedRoom);
+                }
+
                 PlayerManager.removePlayer(
-                        authenticatedPlayerId, client
+                    authenticatedPlayerId, client
                 );
             }
 
@@ -140,5 +248,37 @@ public class ClientHandler implements Runnable {
             } catch (IOException ignored) {
             }
         }
+    }
+
+    private void broadcastRoomUpdate(Room room) {
+
+        if (room == null) {
+            return;
+        }
+
+        List<PlayerSession> players = room.getPlayers();
+
+        String playerList = players.stream()
+            .map(player ->
+                player.getPlayerId() + ":" + player.getUsername()
+            )
+            .collect(Collectors.joining(","));
+
+        String message =
+            "ROOM_UPDATE|" +
+            room.getRoomId() + "|" +
+            room.getPlayerCount() + "|" +
+            room.getMaxPlayers() + "|" +
+            room.getHostPlayerId() + "|" +
+            playerList;
+
+        for (PlayerSession player : players) {
+            player.sendMessage(message);
+        }
+
+        System.out.println(
+            "[ROOM] Updated room " + room.getRoomId()
+            + " (" + room.getPlayerCount() + " players)"
+        );
     }
 }

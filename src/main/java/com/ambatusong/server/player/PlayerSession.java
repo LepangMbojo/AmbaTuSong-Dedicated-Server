@@ -1,6 +1,7 @@
 
 package com.ambatusong.server.player;
 
+import java.io.PrintWriter;
 import java.net.Socket;
 
 public class PlayerSession {
@@ -9,6 +10,8 @@ public class PlayerSession {
     private final String username;
     private final Socket socket;
     private final long loginTime;
+
+    private PrintWriter output;
 
     public PlayerSession(int playerId, String username, Socket socket) {
         this.playerId = playerId;
@@ -31,5 +34,15 @@ public class PlayerSession {
 
     public long getLoginTime() {
         return loginTime;
+    }
+
+    public synchronized void setOutput(PrintWriter output) {
+        this.output = output;
+    }
+
+    public synchronized void sendMessage(String message) {
+        if (output != null) {
+            output.println(message);
+        }
     }
 }
