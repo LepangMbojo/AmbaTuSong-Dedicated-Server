@@ -2,6 +2,8 @@
 package com.ambatusong.server.network;
 
 import com.ambatusong.server.database.AuthService;
+import com.ambatusong.server.player.PlayerManager;
+import com.ambatusong.server.player.PlayerSession;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;

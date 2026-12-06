@@ -1,5 +1,5 @@
 
-package com.ambatusong.server.network;
+package com.ambatusong.server.player;
 
 import java.net.Socket;
 import java.util.Map;
@@ -11,7 +11,6 @@ public class PlayerManager {
             new ConcurrentHashMap<>();
 
     public static boolean addPlayer(PlayerSession session) {
-
         int playerId = session.getPlayerId();
 
         PlayerSession existing = onlinePlayers.putIfAbsent(
@@ -29,19 +28,12 @@ public class PlayerManager {
     }
 
     public static void removePlayer(int playerId, Socket socket) {
-
         PlayerSession session = onlinePlayers.get(playerId);
 
         if (session != null && session.getSocket() == socket) {
-
             if (onlinePlayers.remove(playerId, session)) {
-                System.out.println(
-                        "[PLAYER] Offline: " + session.getUsername()
-                );
-
-                System.out.println(
-                        "[PLAYER] Total online: " + onlinePlayers.size()
-                );
+                System.out.println("[PLAYER] Offline: " + session.getUsername());
+                System.out.println("[PLAYER] Total online: " + onlinePlayers.size());
             }
         }
     }

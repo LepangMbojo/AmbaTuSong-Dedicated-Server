@@ -1,5 +1,5 @@
 
-package com.ambatusong.server.network;
+package com.ambatusong.server.player;
 
 import java.net.Socket;
 
@@ -8,7 +8,6 @@ public class PlayerSession {
     private final int playerId;
     private final String username;
     private final Socket socket;
-
     private final long loginTime;
 
     public PlayerSession(int playerId, String username, Socket socket) {
