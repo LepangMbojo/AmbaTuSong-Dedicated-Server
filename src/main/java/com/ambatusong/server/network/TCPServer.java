@@ -24,13 +24,10 @@ public class TCPServer implements Runnable {
 
                 Socket client = serverSocket.accept();
 
-                System.out.println(
-                    "[TCP] Client connected: "
-                    + client.getRemoteSocketAddress()
-                );
+                ClientHandler handler = new ClientHandler(client);
 
-                // Tahap berikutnya: ClientHandler
-                client.close();
+                Thread clientThread = new Thread(handler);
+                clientThread.start();
             }
 
         } catch (IOException e) {
