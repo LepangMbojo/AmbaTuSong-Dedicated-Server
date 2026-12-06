@@ -1,0 +1,2 @@
+# AmbaTuSong-Dedicated-Server
+tes
