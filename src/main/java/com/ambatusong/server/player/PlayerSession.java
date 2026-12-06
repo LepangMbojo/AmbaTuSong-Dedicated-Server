@@ -3,6 +3,7 @@ package com.ambatusong.server.player;
 
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.util.UUID;
 
 public class PlayerSession {
 
@@ -10,6 +11,9 @@ public class PlayerSession {
     private final String username;
     private final Socket socket;
     private final long loginTime;
+    private final String udpToken = UUID.randomUUID()
+        .toString()
+        .replace("-", "");
 
     private PrintWriter output;
 
@@ -35,6 +39,10 @@ public class PlayerSession {
     public long getLoginTime() {
         return loginTime;
     }
+
+    public String getUdpToken() {
+    return udpToken;
+}
 
     public synchronized void setOutput(PrintWriter output) {
         this.output = output;

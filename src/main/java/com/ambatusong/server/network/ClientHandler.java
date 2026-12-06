@@ -101,6 +101,28 @@ public class ClientHandler implements Runnable {
                         );
 
                         break;
+                    
+                    case "GET_UDP_TOKEN":
+
+                        if (currentSession == null) {
+                            output.println("LOGIN_REQUIRED");
+                            break;
+                        }
+
+                        Integer currentRoomId = RoomManager.getPlayerRoom(
+                            currentSession.getPlayerId()
+                        );
+
+                        if (currentRoomId == null) {
+                            output.println("ROOM_REQUIRED");
+                            break;
+                        }
+
+                        output.println(
+                            "UDP_TOKEN|" + currentSession.getUdpToken()
+                        );
+
+                        break;
 
                     case "CREATE_ROOM":
 
