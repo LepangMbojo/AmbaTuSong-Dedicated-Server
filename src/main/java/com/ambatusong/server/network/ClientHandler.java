@@ -21,6 +21,7 @@ public class ClientHandler implements Runnable {
     public void run() {
 
         String clientAddress = client.getRemoteSocketAddress().toString();
+        Integer authenticatedPlayerId = null;
 
         System.out.println("[TCP] Player connected: " + clientAddress);
 
@@ -39,54 +40,98 @@ public class ClientHandler implements Runnable {
 
             while ((message = input.readLine()) != null) {
 
-                System.out.println("[TCP] Received command");
-
                 String[] parts = message.split("\\|", 3);
 
-                if (parts[0].equals("LOGIN")) {
+                switch (parts[0]) {
 
-                    if (parts.length != 3) {
-                        output.println("LOGIN_FAILED|INVALID_FORMAT");
-                        continue;
-                    }
+                    case "LOGIN":
 
-                    String username = parts[1];
-                    String password = parts[2];
+                        if (authenticatedPlayerId != null) {
+                            output.println("ALREADY_AUTHENTICATED");
+                            break;
+                        }
 
-                    int playerId = AuthService.authenticate(
-                        username, password
-                    );
+                        if (parts.length != 3) {
+                            output.println("LOGIN_FAILED|INVALID_FORMAT");
+                            break;
+                        }
 
-                    if (playerId != -1) {
+                        String username = parts[1];
+                        String password = parts[2];
+
+                        int playerId = AuthService.authenticate(
+                                username, password
+                        );
+
+                        if (playerId == -1) {
+                            output.println(
+                                    "LOGIN_FAILED|INVALID_CREDENTIALS"
+                            );
+                            break;
+                        }
+
+                        PlayerSession session = new PlayerSession(
+                                playerId, username, client
+                        );
+
+                        if (!PlayerManager.addPlayer(session)) {
+                            output.println("ALREADY_LOGGED_IN");
+                            break;
+                        }
+
+                        authenticatedPlayerId = playerId;
 
                         output.println(
-                            "LOGIN_SUCCESS|" + playerId + "|" + username
+                                "LOGIN_SUCCESS|" + playerId + "|" + username
                         );
 
                         System.out.println(
-                            "[AUTH] Login successful: " + username
+                                "[AUTH] Login successful: " + username
                         );
 
-                    } else {
+                        break;
 
-                        output.println("LOGIN_FAILED|INVALID_CREDENTIALS");
+                    case "LOGOUT":
 
-                        System.out.println(
-                            "[AUTH] Login failed: " + username
+                        if (authenticatedPlayerId == null) {
+                            output.println("LOGIN_REQUIRED");
+                            break;
+                        }
+
+                        PlayerManager.removePlayer(
+                                authenticatedPlayerId, client
                         );
-                    }
 
-                } else {
+                        authenticatedPlayerId = null;
 
-                    output.println("UNKNOWN_COMMAND");
+                        output.println("LOGOUT_SUCCESS");
+                        break;
+
+                    case "PING":
+
+                        output.println("PONG");
+                        break;
+
+                    default:
+
+                        output.println("UNKNOWN_COMMAND");
+                        break;
                 }
             }
 
         } catch (IOException e) {
 
-            System.out.println("[TCP] Client disconnected: " + clientAddress);
+            System.out.println(
+                    "[TCP] Client disconnected: " + clientAddress
+            );
 
         } finally {
+
+            if (authenticatedPlayerId != null) {
+                PlayerManager.removePlayer(
+                        authenticatedPlayerId, client
+                );
+            }
 
             try {
                 client.close();
