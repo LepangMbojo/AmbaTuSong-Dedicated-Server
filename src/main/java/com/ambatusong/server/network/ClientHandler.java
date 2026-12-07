@@ -185,10 +185,12 @@ public class ClientHandler implements Runnable {
 
     String beatmapName = parts[1];
 
-    if (!beatmapName.matches("[a-zA-Z0-9._-]+\\.json")) {
-        output.println("START_GAME_FAILED|INVALID_BEATMAP_NAME");
-        break;
-    }
+    if (!beatmapName.toLowerCase().endsWith(".json")
+            || beatmapName.contains("|")) {
+
+            output.println("START_GAME_FAILED|INVALID_BEATMAP_NAME");
+            break;
+        }
 
     for (PlayerSession player : gameRoom.getPlayers()) {
         player.sendMessage("START_GAME|" + beatmapName);
@@ -201,7 +203,7 @@ public class ClientHandler implements Runnable {
     );
 
     break;
-    
+
                     case "JOIN_ROOM":
 
                         if (currentSession == null) {
