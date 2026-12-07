@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.net.Socket;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.io.File;
 
 public class ClientHandler implements Runnable {
 
@@ -148,6 +149,59 @@ public class ClientHandler implements Runnable {
 
                         break;
 
+                        case "START_GAME":
+
+    if (currentSession == null) {
+        output.println("LOGIN_REQUIRED");
+        break;
+    }
+
+    if (parts.length < 2 || parts[1].isBlank()) {
+        output.println("START_GAME_FAILED|INVALID_FORMAT");
+        break;
+    }
+
+    Integer gameRoomId = RoomManager.getPlayerRoom(
+        currentSession.getPlayerId()
+    );
+
+    if (gameRoomId == null) {
+        output.println("START_GAME_FAILED|ROOM_REQUIRED");
+        break;
+    }
+
+    Room gameRoom = RoomManager.getRoom(gameRoomId);
+
+    if (gameRoom == null) {
+        output.println("START_GAME_FAILED|ROOM_NOT_FOUND");
+        break;
+    }
+
+    if (gameRoom.getHostPlayerId()
+            != currentSession.getPlayerId()) {
+        output.println("START_GAME_FAILED|NOT_HOST");
+        break;
+    }
+
+    String beatmapName = parts[1];
+
+    if (!beatmapName.matches("[a-zA-Z0-9._-]+\\.json")) {
+        output.println("START_GAME_FAILED|INVALID_BEATMAP_NAME");
+        break;
+    }
+
+    for (PlayerSession player : gameRoom.getPlayers()) {
+        player.sendMessage("START_GAME|" + beatmapName);
+    }
+
+    System.out.println(
+        "[GAME] Host " + currentSession.getUsername()
+        + " started beatmap: " + beatmapName
+        + " in room " + gameRoomId
+    );
+
+    break;
+    
                     case "JOIN_ROOM":
 
                         if (currentSession == null) {
